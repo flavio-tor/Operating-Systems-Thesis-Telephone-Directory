@@ -1,0 +1,8 @@
+0. Compilazione, creazione utenti e avvio server:
+1. scrittura, lettura, uscita da stesso client
+2. scrittura da client writer, lettura da client reader
+3. accesso a stesso user da 2 client diversi
+4. gestione del timeout di inattività
+5. controllo univocità degli username 
+6. controllo contatti duplicati
+7.
