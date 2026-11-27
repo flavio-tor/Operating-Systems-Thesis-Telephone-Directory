@@ -1,5 +1,7 @@
-#ifndef PROGETTO_NET_UTILS_H //verifico che venga incluso una sola volta
-#define PROGETTO_NET_UTILS_H 
+#ifndef NET_UTILS_H 
+#define NET_UTILS_H 
+
+//include guard: verifico che l'header venga incluso una sola volta per ogni file sorgente 
 
 short int strtoport(char *port); 
 unsigned long strtoaddr(char *addr);

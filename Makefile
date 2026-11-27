@@ -1,11 +1,11 @@
-.PHONY: all client server debug adduser
+.PHONY: all debug client server client-d server-d adduser
 
-all:
+all: 
 	make client
 	make server
 	make adduser
 
-debug:
+debug: 
 	make client-d
 	make server-d
 
@@ -22,4 +22,4 @@ server-d:
 	gcc net_utils.c lookup.c server.c -D DEBUG -g -o server
 
 adduser:
-	gcc add_user.c shahash.c -o add_user -lssl -lcrypto
+	gcc add_user.c shahash.c -o add_user -lcrypto

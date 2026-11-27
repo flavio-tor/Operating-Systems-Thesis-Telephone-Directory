@@ -1,5 +1,5 @@
-#ifndef PROGETTO_LOOKUP_H
-#define PROGETTO_LOOKUP_H
+#ifndef LOOKUP_H
+#define LOOKUP_H
 
 char *lookup_name(char *);
 int lookup_access(char *, char *);

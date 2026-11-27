@@ -1,5 +1,5 @@
-#ifndef PROGETTO_SHAHASH_H
-#define PROGETTO_SHAHASH_H
+#ifndef SHAHASH_H
+#define SHAHASH_H
 
 char *sha512_hash(const char *);
 
