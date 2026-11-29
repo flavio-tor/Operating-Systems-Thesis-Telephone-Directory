@@ -1,17 +1,18 @@
-#include <openssl/sha.h> 
+#include <openssl/sha.h> //libreria crittografica OpenSSL (libcrypto): SHA512
 #include <stdio.h>
 #include <stdlib.h>
 #include "shahash.h"
-#include <string.h>
+#include <string.h> //libreria per manipolazione stringhe
 
 char* sha512_hash(const char* str) {
     /*
-     * funzione che calcola l'hash crittografico SHA-512 di una stringa e lo converte in formato esadecimale.
+     * funzione che calcola l'hash crittografico SHA-512 di una stringa e lo converte in esadecimale.
      * str: stringa in chiaro da crittografare.
-     * valore di ritorno: puntatore alla stringa esadecimale allocata dinamicamente (128 caratteri + '\0'), oppure NULL in caso di errore di allocazione.
-     */
+     * valore di ritorno: puntatore alla stringa esadecimale allocata dinamicamente (128 caratteri + '\0'), 
+     * oppure NULL in caso di errore di allocazione.
+    */
     
-    unsigned char hash[SHA512_DIGEST_LENGTH];  //buffer per hash binario
+    unsigned char hash[SHA512_DIGEST_LENGTH]; //buffer per hash binario (SHA512_DIGEST_LENGTH=64)
     
     SHA512(str, strlen(str), hash); //calcolo dell'hash
 
@@ -25,5 +26,5 @@ char* sha512_hash(const char* str) {
     }
     output[SHA512_DIGEST_LENGTH * 2] = '\0';
 
-    return output;  //ricorda di fare free() quando non serve più
+    return output; 
 }
