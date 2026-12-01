@@ -1,55 +1,59 @@
-#define _GNU_SOURCE
+#define _GNU_SOURCE //macro di abilitazione che attiva le estensioni GNU/Linux nelle librerie standard
 #include <stdio.h>
-#include <semaphore.h>
+#include <semaphore.h> //libreria POSIX per i semafori (sem_t, sem_init(), sem_wait(), sem_post())
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/types.h>
+#include <sys/types.h> 
 #include <arpa/inet.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <errno.h>
 #include <string.h>
-#include <pthread.h>
-#include <signal.h>
-#include <sys/syscall.h>
+#include <pthread.h> //libreria POSIX Threads (pthread_create(), pthread_detach()
+#include <signal.h> //libreria per la gestione dei segnali (signal(), sigaction(), SIGINT, SIGPIPE)
+#include <sys/syscall.h> 
 #include "lookup.h"
 #include "net_utils.h"
 #include <openssl/sha.h>
-#include <sys/time.h>
+#include <sys/time.h> //libreria per la gestione del timeout
 
 #define gettid() syscall(SYS_gettid) //macro per ottenere il thread id del thread corrente
-#define ADDR "127.0.0.1"
-#define USER_ERROR 30
-#define BACKLOG_SIZE 5
+#define ADDR "127.0.0.1" //indirizzo di loopback (localhost) per il server
+#define USER_ERROR 30 //errore dell'utente 
+#define BACKLOG_SIZE 5 //dimensione massima della coda delle connessioni pendenti passata a listen()
 #define MAX_USERNAME 128
-#define MAX_PASSWORD SHA512_DIGEST_LENGTH*2 //lunghezza massima della password crittografata
+#define MAX_PASSWORD SHA512_DIGEST_LENGTH*2 
 #define MAX_NAME 128 
 #define MAX_PHONE_NUMBER 20
 #define READ 1 //operazione di lettura di un contatto
 #define WRITE 2 //operazione di scrittura di un contatto
 #define QUIT 3 //operazione di uscita dal programma
-#define EZERO 0 //codice di errore per socket chiuso (send() o recv() ritornano 0)
+#define EZERO 0 //codice di errore per socket chiuso (quando send() o recv() ritornano 0)
 
-sem_t write_file; //semaforo globale (condiviso tra i thread del processo) per la scrittura sul file dei contatti tra i thread
+sem_t write_file; //semaforo POSIX globale (condiviso tra i thread del processo) per gestire la scrittura tra i thread sul file 'contacts'
 
-__thread char *tokenize; //variabile thread-local (ogni thread ha la sua copia) del puntatore per usare strtok_r in modo sicuro tra i thread 
+__thread char *tokenize; //variabile thread-local (__thread => ogni thread ha la sua copia) del puntatore per usare strtok_r in modo sicuro tra i thread 
 
+
+//impacchettamento dei dati da passare al thread:
 typedef struct thread_arg{ //struct per passare al thread il socket e l'indirizzo del client
-	int sockfd; //file descriptor del socket
-	struct sockaddr client; //puntatore all'indirizzo del client
-	socklen_t addrlen;
+	int sockfd; //file descriptor del socket 
+	struct sockaddr client; //struttura socket client
+	socklen_t addrlen; //lunghezza della struttura socket client
 }Thrd_arg; 
 
-typedef enum perms{ //enumerazione per associare i valori ai livelli di permesso
-	RD,
-	WR,
-	RDWR
+//enumerazione per associare i valori ai livelli di permesso:
+typedef enum perms{ 
+	RD, //RD=0
+	WR, //WR=1
+	RDWR //RDWR=2
 }Perms;
+
 
 void err_man(char *s){
 	/*
-	 * funzione che è utilizzata per individuare eventuali errori che si verificano nel codice.
-	 * s: stringa da allegare all'output di errore. valore di ritorno: none
+	 * funzione di gestione degli errori: stampa un messaggio di errore e termina il programma.
+	 * s: stringa descrittiva dell'operazione che ha generato l'errore. valore di ritorno: none.
 	*/
 	fprintf(stderr, "%s error; errno is %s. Exiting\n", s, strerror(errno));
 	exit(EXIT_FAILURE);
@@ -58,24 +62,24 @@ void err_man(char *s){
 void thread_err(char *s, int sock){
 	/*
 	 * funzione che è utilizzata per individuare eventuali errori che si verificano nel codice.
-	 * s: stringa da allegare all'output di errore. sock: socket del client connesso. valore di ritorno: none
+	 * s: stringa da allegare all'output di errore. sock: socket del client connesso. valore di ritorno: none.
 	*/
 
-	close(sock); //così da non avere socket appesi
+	close(sock); //chiudo subito il socket dedicato al client, per evitare che rimanga appeso.
 
-	if (errno == EPIPE){
+	if (errno == EPIPE){ //quando il thread prova a fare send() verso un client che ha già chiuso la connessione, send() ritornano -1 e errno = EPIPE 
 		printf("Thread %lu client disconnected (SIGPIPE); exiting\n", gettid());
-		pthread_exit((void *) 0);
+		pthread_exit((void *) 0); //thread esce senza errori, ritorna 0
 	}
 
-	else if (errno == EZERO){
+	else if (errno == EZERO){ //quando client chiude correttamente il socket (close()), la recv() sul server restituisce 0 senza toccare errno -> errno resta a 0
 		printf("Thread %lu client disconnected (send() or recv() returned zero); exiting\n", gettid());
-		pthread_exit((void *) 0);
+		pthread_exit((void *) 0); 
 	}
 
-	else{
+	else{ //errore reale.
 		fprintf(stderr, "%s error on %lu; errno is %s (id %d). Exiting thread\n", s, gettid(), strerror(errno), errno);
-		pthread_exit((void *) -1);
+		pthread_exit((void *) -1); //thread esce con errore, ritorna -1
 	}
 
 }
@@ -84,43 +88,44 @@ void *server_thread(void *arg){
 	/*
 	 * questa funzione si occupa di gestire le interazioni con il client.
 	 * arg: puntatore a una struct contenente il socket e l'indirizzo del client. valore di ritorno: none
-	 */
+	*/
 
 	printf("Thread alive\n");
 
-	Thrd_arg *client_info = (Thrd_arg *) arg;
+	//estraggo i dati passati al thread:
+	Thrd_arg *client_info = (Thrd_arg *) arg; //cast inverso da void a ptr alla struct Thrd_arg -> per accedere ai suoi campi
 
-	int sockfd = client_info -> sockfd;
+	int sockfd = client_info -> sockfd; //estraggo il socket 
 	
-	struct sockaddr client_addr;
-	
-	memcpy(&client_addr, &(client_info -> client), sizeof(client_info -> client));
+	struct sockaddr client_addr; //struct locale per memorizzare l'indirizzo del client
+	memcpy(&client_addr, &(client_info -> client), sizeof(client_info -> client)); //copio i byte dell'indirizzo del client dentro una struttura locale client_addr usando memcpy().
 
-	socklen_t addrlen = client_info -> addrlen;
+	socklen_t addrlen = client_info -> addrlen; //estraggo la lunghezza della struttura dell'indirizzo del client
 
-	free(client_info);
+	free(client_info); //solo dopo aver copiato i dati, libero la memoria allocata per la struct Thrd_arg
 
+
+	//imposto un timeout per le operazioni di recv() sul socket del client -> per evitare che il thread rimanga bloccato indefinitamente se il client non invia dati:
 	struct timeval timeout;
-	timeout.tv_sec = 180;  // Timeout di 180	 secondi di inattività
-	timeout.tv_usec = 0;  // 0 microsecondi
-
-	if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+	timeout.tv_sec = 180; // Timeout di 180 secondi di inattività
+	timeout.tv_usec = 0; // 0 microsecondi
+	if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) { //attivo il timeout in ricezione sul socket del client.
     	thread_err("setsockopt()", sockfd);
 	}
-	//setup completato, recuperiamo nome utente e password
-	
-	char *mess;
-	char buffer[MAX_USERNAME + MAX_PASSWORD + 3];
+
+	//recupero nome utente e password:
+	char *mess; //messaggio da inviare al client
+	char buffer[MAX_USERNAME + MAX_PASSWORD + 3]; //buffer per ricevere username e password dal client (max 128 + max 128 + 2 per i ":" + 1 per '\0')
 	char *uname, *pass;
 
 	Perms permissions;
 
 	login:
 
-	//le informazioni saranno trasmesse nel seguente formato -> nome_utente:password
+	//le informazioni saranno trasmesse nel seguente formato  ->  nome_utente:password
 
 	errno = 0; //azzero errno prima della recv per distinguere 0 byte da errori reali
-	if (recv(sockfd, buffer, MAX_USERNAME + MAX_PASSWORD + 2, MSG_WAITALL) <= 0) thread_err("recv()", sockfd); 
+	if (recv(sockfd, buffer, MAX_USERNAME + MAX_PASSWORD + 2, MSG_WAITALL) <= 0) thread_err("recv()", sockfd); //ricevo username e password dal client (leggendo dal socket 258 byte)
 
 	buffer[MAX_USERNAME + MAX_PASSWORD + 2] = '\0';
 
@@ -128,23 +133,21 @@ void *server_thread(void *arg){
 	printf("received: %s\n", buffer);
 #endif
 
-	uname = strtok_r(buffer, ":", &tokenize);
+	uname = strtok_r(buffer, ":", &tokenize); //estraggo il nome utente dal buffer 
 
 #ifdef DEBUG
 	printf("tok1\n");
 #endif
 
-	pass = strtok_r(NULL, ":", &tokenize);
+	pass = strtok_r(NULL, ":", &tokenize); //estraggo la password dal buffer (il token successivo a uname è la password)
 
 #ifdef DEBUG
 	printf("tokenization done\n");
 #endif
 
-	if(lookup_access(uname, pass)){ //ritorna != 0 se password o username errati
-
+	if(lookup_access(uname, pass)){ //chiamo lookup_access per verificare le credenziali.
 		mess = "INVALID_ACCESS";
-
-		if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+		if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //se credenziali errate, invio messaggio di errore al client e torno al login.
 
 #ifdef DEBUG
 		printf("access failed for user %s\n", uname);
@@ -153,17 +156,16 @@ void *server_thread(void *arg){
 
 	}
 
-	//se arrivo qui il login ha avuto successo
+	//se arrivo qui il login ha avuto successo.
 
 #ifdef DEBUG
 	printf("access granted\nuname: %s\npasswd: %s\n", uname, pass);
 #endif
 
-	permissions = get_permissions(uname);
+	permissions = get_permissions(uname); //recupero i permessi dell'utente loggato.
 	
 	mess = "ACCESS_GRANTED";
-
-	if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+	if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client.
 	
 	char *name_buff, *number_buff;
 	char receive_buff[MAX_NAME + MAX_PHONE_NUMBER + 2];
@@ -171,6 +173,7 @@ void *server_thread(void *arg){
 	char op;
 	int op_int;
 	
+	//ciclo delle operazioni del client:
 	op_choose:
 
 	errno = 0;
@@ -195,8 +198,7 @@ void *server_thread(void *arg){
 
 			if (permissions == WR){
 				mess = "OP_NO_GRANT";
-
-				if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+				if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di errore al client e torno al menu delle operazioni.
 
 				goto op_choose;
 			}
@@ -204,15 +206,14 @@ void *server_thread(void *arg){
 			name_buff = (char *) malloc((MAX_NAME + 1) * sizeof(char));
 
 			mess = "OP_GRANT";
-
-			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client.
 		
 			errno = 0;
-			if ((name_len = recv(sockfd, name_buff, MAX_NAME, 0)) <= 0) thread_err("recv()", sockfd);
+			if ((name_len = recv(sockfd, name_buff, MAX_NAME, 0)) <= 0) thread_err("recv()", sockfd); //ricevo il nome del contatto da cercare dal client.
 
 			name_buff[name_len - 1] = '\0';
 
-			number_buff = lookup_name(name_buff);
+			number_buff = lookup_name(name_buff); //cerco il numero del contatto in 'contacts' a partire dal nome.
 
 			if (number_buff == NULL){
 				mess = "NOT_FOUND";
@@ -224,9 +225,7 @@ void *server_thread(void *arg){
 				goto op_choose;
 			}
 
-			//si potrebbe mettere in number buff NUM:<numero>, così se si mette come numero NOT_FOUND non succede niente
-
-			if (send(sockfd, number_buff, strlen(number_buff) + 1, 0) <= 0) thread_err("send()", sockfd);
+			if (send(sockfd, number_buff, strlen(number_buff) + 1, 0) <= 0) thread_err("send()", sockfd); //invio il numero del contatto al client.
 
 			free(name_buff);
 			free(number_buff);
@@ -245,28 +244,27 @@ void *server_thread(void *arg){
 
 			mess = "OP_GRANT";
 
-			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client.
 
 			//anche qui le informazioni saranno ricevute come -> nome_contatto:numero:
 
 			errno = 0;
-			if (recv(sockfd, receive_buff, sizeof(receive_buff), MSG_WAITALL) <= 0) thread_err("recv()", sockfd);
+			if (recv(sockfd, receive_buff, sizeof(receive_buff), MSG_WAITALL) <= 0) thread_err("recv()", sockfd); //ricevo nome e numero del contatto da creare dal client.
 
-			name_buff = strtok_r(receive_buff, ":", &tokenize);
-			number_buff = strtok_r(NULL, ":", &tokenize);
+			name_buff = strtok_r(receive_buff, ":", &tokenize); //estraggo il nome del contatto dal buffer
+			number_buff = strtok_r(NULL, ":", &tokenize); //estraggo il numero del contatto dal buffer
 
-			sem_wait(&write_file);
+			//Sezione critica: uso semaforo POSIX per gestire concorrenza tra i thread
+			sem_wait(&write_file); //acquisisco il gettone
 
-			char *existing = lookup_name(name_buff);
-            if (existing != NULL){
-                free(existing); // Liberiamo la memoria allocata da lookup_name!
+			char *existing = lookup_name(name_buff); //controllo se il contatto esiste già
+            if (existing != NULL){ 
+                free(existing); //se il contatto esiste, libero la memoria allocata da lookup_name
                 
-                //il contatto è già esistente
-                mess = "C_EXISTS";
-                
+                mess = "C_EXISTS"; //il contatto è già esistente
 				sem_post(&write_file); // Rilasciamo subito il semaforo prima della send()
 
-                if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+                if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //
                 
                 goto op_choose;
             }
@@ -276,7 +274,7 @@ void *server_thread(void *arg){
 				thread_err("add_contact()", sockfd);
 			}
 
-			sem_post(&write_file);
+			sem_post(&write_file); //rilascio il gettone (prima della send() per evitare di bloccare altri thread in attesa del semaforo)
 			
 			mess = "DONE";
 			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
@@ -286,7 +284,7 @@ void *server_thread(void *arg){
 
 			mess = "OP_GRANT";
 
-			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client.
 			close(sockfd);
 			pthread_exit(0);
 			break;
@@ -295,12 +293,12 @@ void *server_thread(void *arg){
 
 			mess = "INVALID_OP";
 
-			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd);
+			if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di errore al client e torno al menu delle operazioni.
 			break;
 			
 	}
 
-	goto op_choose;
+	goto op_choose; 
 
 }
 
@@ -310,13 +308,13 @@ void setup_handler(){
 	 * parametri: none. valore di ritorno: none
 	*/
 	
-	struct sigaction siga;
+	struct sigaction siga; //struttura per impostare il gestore dei segnali
 
-	siga.sa_handler = SIG_IGN;
-	sigemptyset(&siga.sa_mask);
-	siga.sa_flags = 0;
+	siga.sa_handler = SIG_IGN; //azione: ignora il segnale SIGPIPE, così da evitare la chiusura del server se un client chiude il socket.
+	sigemptyset(&siga.sa_mask); //inizializzo vuota la maschera dei segnali 
+	siga.sa_flags = 0; //imposto a 0 i flag opzionali
 
-	sigaction(SIGPIPE, &siga, NULL);
+	sigaction(SIGPIPE, &siga, NULL); //applico l'azione al segnale SIGPIPE
 
 	return;
 
@@ -357,6 +355,7 @@ int main(int argc, char **argv){
 	printf("memory set to 0\n");
 #endif
 
+	//riempio la struttura serv_addr impostando la famiglia IPv4 e convertendo porta e IP usando strtoport e strtoaddr:
 	serv_addr.sin_family = AF_INET;
 	serv_addr.sin_port = strtoport(argv[2]);
 	serv_addr.sin_addr.s_addr = strtoaddr(argv[1]);
@@ -374,13 +373,13 @@ int main(int argc, char **argv){
     	err_man("(main) setsockopt(SO_REUSEADDR)");
 	}
 
-	if (bind(main_sock, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) err_man("(main) bind()"); //lega il socket creato all'indirizzo IP e alla porta specificati da stdin
+	if (bind(main_sock, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) err_man("(main) bind()"); //lega il socket creato all'indirizzo IP e alla porta specificati da argv[1] e argv[2].
 
 #ifdef DEBUG
 	printf("bind successful\n");
 #endif
 
-	if (listen(main_sock, BACKLOG_SIZE) < 0) err_man("(main) listen");
+	if (listen(main_sock, BACKLOG_SIZE) < 0) err_man("(main) listen"); //rende il socket passivo (da attivo), cioè in ascolto, per accettare connessioni in arrivo. 
 
 #ifdef DEBUG
 	printf("listen successful\n");
@@ -392,7 +391,7 @@ int main(int argc, char **argv){
 	//inizio del main loop
 	while(1){
 
-		thread_arg = (Thrd_arg *) malloc(sizeof(Thrd_arg));
+		thread_arg = (Thrd_arg *) malloc(sizeof(Thrd_arg)); //allocazione dinamica della struct per passare i dati al thread
 
 		thread_arg->addrlen = sizeof(struct sockaddr_in);
 
@@ -406,15 +405,12 @@ int main(int argc, char **argv){
 
 		printf("accept found; starting thread\n");
 
-#ifdef DEBUG
-//		server_thread((void *) thread_arg);
-#endif
-
 		if (pthread_create(&tid, NULL, server_thread, (void *) thread_arg)) err_man("(main) pthread_create");
 		
 		printf("Thread created; going back to listen\n");
 
-		pthread_detach(tid);
+		pthread_detach(tid); //marcando il thread come detached non sarà necessario fare la join, e quindi attendere che finisca;
+							 //il main torna all'accept pronto per il prossimo client 
 
 	}
 
