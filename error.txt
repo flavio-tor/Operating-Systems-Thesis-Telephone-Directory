@@ -1,0 +1,2 @@
+ pkill -9 server; (il 9 sta per SIGKILL)
+ pkill -9 add_user;

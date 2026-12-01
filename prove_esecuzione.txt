@@ -1,4 +1,4 @@
-1. compilazione, creazione utenti e avvio server
+1. compilazione, creazione utenti e avvio server (./server 127.0.0.1 8080; ./client 127.0.0.1 8080)
 2. scrittura, lettura, uscita da stesso client
 3. scrittura da client writer, lettura da client reader
 4. accesso a stesso user da 2 client diversi
@@ -7,4 +7,6 @@
 7. controllo contatti duplicati
 8. disconnessione improvvisa di un client
 9. riavvio immediato del server
-10. macchine diverse
+10. macchine diverse:
+    (pc1: make; hostname -I; ./server 0.0.0.0 8080)
+    (pc2: make; ./client IP 8080)
