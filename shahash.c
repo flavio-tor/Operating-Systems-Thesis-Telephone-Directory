@@ -7,7 +7,7 @@
 char* sha512_hash(const char* str) {
     /*
      * funzione che calcola l'hash SHA-512 di una stringa (contenente la password) e lo converte in esadecimale.
-     * str: stringa in chiaro da crittografare.
+     * str: stringa in chiaro di cui calcolare l'hash.
      * valore di ritorno: puntatore alla stringa esadecimale allocata dinamicamente (128 caratteri + '\0'), 
      * oppure NULL in caso di errore di allocazione.
     */

@@ -37,9 +37,12 @@ unsigned long strtoaddr(char *addr){
 #endif
 
     unsigned int a1, a2, a3, a4; //variabili per memorizzare i 4 numeri dell'indirizzo 
+    char extra; // rileva eventuali caratteri residui dopo il 4° ottetto (es. "127.0.0.1.5")
 
-    int num = sscanf(addr, "%d.%d.%d.%d", &a1, &a2, &a3, &a4); //memorizza in a1, a2, a3, a4 i 4 numeri dell'indirizzo 
-    if (num < 4) return -1; //num = #valori letti con successo
+    int num = sscanf(addr, "%d.%d.%d.%d%c", &a1, &a2, &a3, &a4, &extra); //memorizza in a1, a2, a3, a4 i 4 numeri dell'indirizzo 
+    if (num != 4) return -1; // formato non valido o caratteri extra 
+
+    if (a1 > 255 || a2 > 255 || a3 > 255 || a4 > 255) return -1; // ogni ottetto deve stare su 1 byte (0-255)
 
     unsigned long ret = a1 + (a2 << 8) + (a3 << 16) + (a4 << 24); //costruisco l'indirizzo IP shiftando manualmente i bit 
 

@@ -1,7 +1,6 @@
 #include <unistd.h> //libreria per le funzioni di I/O e gestione dei file
 #include <stdlib.h>
 #include <stdio.h>
-#include <semaphore.h> //libreria per la gestione dei semafori
 #include <string.h>
 #include "lookup.h" 
 #define NOT_FOUND 2 //non trovato
@@ -126,18 +125,18 @@ int get_permissions(char *name){
  * file interessati: 'passwd'
 */
 	
-	FILE *f = fopen(access_file, "r");
+	FILE *f = fopen(access_file, "r"); //apro il file in lettura
 
 	if (f == NULL) return -1;
 
 	char *lookup_tok;
-	char *buff = searchname(f, name, &lookup_tok);
+	char *buff = searchname(f, name, &lookup_tok); //Uso searchname per ottenere la riga corrispondente all'username tokenizzata
 
 	fclose(f);
 
 	if (buff == NULL) return -1;
 
-	strtok_r(NULL, ",", &lookup_tok); //il secondo token è l'hash 
+	strtok_r(NULL, ",", &lookup_tok); //il secondo token è l'hash -> lo salto perché non mi serve
 	
 	char *curr = strtok_r(NULL, ",", &lookup_tok); //il terzo token è il numero di permessi 
 	
