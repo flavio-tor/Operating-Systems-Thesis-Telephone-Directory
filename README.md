@@ -1,8 +1,8 @@
 # Elenco Telefonico Concorrente (Client-Server TCP/IP in C)
 
 Progetto sviluppato per il corso di **Sistemi Operativi** (A.A. 2025/2026) — Ingegneria Informatica, Università degli Studi di Roma "Tor Vergata".
-Il sistema implementa una rubrica telefonica remota su socket POSIX (`AF_INET`, `SOCK_STREAM`) con gestione concorrente dei client tramite thread POSIX (`pthread`),
-controllo degli accessi per profilo utente, hashing crittografico SHA-512 lato client (OpenSSL) e sincronizzazione delle scritture su file mediante semaforo POSIX (`sem_t`).
+Il sistema implementa una rubrica telefonica su socket POSIX con gestione concorrente dei client tramite thread POSIX,
+controllo degli accessi per profilo utente, hashing crittografico SHA-512 lato client (OpenSSL) e sincronizzazione delle scritture su file mediante semaforo POSIX.
 
 ---
 
