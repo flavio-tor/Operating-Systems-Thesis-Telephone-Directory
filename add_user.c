@@ -66,7 +66,7 @@ perms:
 	printf("perms (0 rd, 1 wr, 2 rdwr): ");
 	
 	if(scanf("%d", &perms) != 1){ //verifico che l'input sia un intero
-		flush(stdin); 
+		flush(stdin); //scarto input invalido (es. stringa invece di numero) rimasto nel buffer dello stdin
 		printf("invalid value; try again\n");
 		goto perms;
 	}

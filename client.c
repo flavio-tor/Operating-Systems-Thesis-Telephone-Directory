@@ -33,10 +33,10 @@ void login_process(int sockfd){
 	 * sockfd: file descriptor del socket TCP connesso al server. valore di ritorno: none
     */
    
-	char *temp_name; //puntatore alla stringa grezza dello username letta da stdin
-	char *uname; //puntatore allo username definitivo (da verificare e inviare al server)
-	char *pass; //puntatore alla password in chiaro digitata dall'utente -> privacy: rimane solo in memoria locale e non viene  inviata in rete.
-	char result[MAX_RESPONSE_LENGTH + 1]; //Buffer usato per ricevere dal server la stringa di esito dell'autenticazione: "ACCESS_GRANTED" oppure "INVALID_ACCESS".
+	char *temp_name; //puntatore alla stringa grezza (oltre ad essere invalida potrebbe essere troppo lunga) dello username letta da stdin
+	char *uname; //puntatore allo username definitivo (da validare e inviare al server)
+	char *pass; //puntatore alla password in chiaro digitata dall'utente -> privacy: rimane solo in memoria locale e non viene inviata in rete.
+	char result[MAX_RESPONSE_LENGTH + 1]; //buffer usato per ricevere dal server la stringa di esito dell'autenticazione: "ACCESS_GRANTED" oppure "INVALID_ACCESS".
 	char *encrypted; //puntatore al digest SHA-512 della password (formattato e inviato al server).
 
 	login:
@@ -45,8 +45,7 @@ void login_process(int sockfd){
 	fflush(stdout); 
 	scanf("%ms", &temp_name); //lettura username
 
-	uname = strndup(temp_name, MAX_UNAME); //così copio al massimo MAX_UNAME caratteri, evitando buffer overflow 
-
+	uname = strndup(temp_name, MAX_UNAME); //copio al massimo MAX_UNAME caratteri, evitando buffer overflow 
 	if (uname == NULL) err_man("strndup()");
 
 #ifdef DEBUG
@@ -65,19 +64,19 @@ void login_process(int sockfd){
     fflush(stdout); 
 	scanf("%ms", &pass);
 
-	encrypted = sha512_hash(pass); //criptazione della password
+	encrypted = sha512_hash(pass); //calcolo l'hash SHA-512 della password
 
 #ifdef DEBUG
 	printf("sending:\n%s\n%s\n", uname, encrypted);
 #endif
 
-	char send_buff[MAX_UNAME + PASS_LEN + 2]; //preparo il buffer da inviare al server, che conterrà username e password criptata, separati da due punti (+2)
+	char send_buff[MAX_UNAME + PASS_LEN + 2]; //preparo il buffer da inviare al server, che conterrà username e hash della password, formattato con i due punti (+2)
 
 	memset(send_buff, 0, sizeof(send_buff)); //svuoto il buffer prima di riempirlo
 	sprintf(send_buff, "%s:%s:", uname, encrypted); //formatto il buffer come: "username:password_criptata:"
 
 	//Invio al server:
-	if(send(sockfd, send_buff, MAX_UNAME + PASS_LEN + 2, 0) < 0) err_man("send()"); //invio username e password criptata al server
+	if(send(sockfd, send_buff, MAX_UNAME + PASS_LEN + 2, 0) < 0) err_man("send()"); //invio username e hash al server
 
 	//Ricezione della risposta dal server:
 	if(recv(sockfd, result, MAX_RESPONSE_LENGTH, 0) <= 0) err_man("recv()"); //ricevo la risposta del server: "ACCESS_GRANTED" oppure "INVALID_ACCESS"
@@ -113,7 +112,7 @@ int main(int argc, char **argv){
     }
 
    //setup del socket
-    int sockfd = socket(AF_INET, SOCK_STREAM, 0); //creazione del socket usando IPv4 (AF_INET) e protocollo TCP (SOCK_STREAM).
+    int sockfd = socket(AF_INET, SOCK_STREAM, 0); //creazione del socket usando IPv4 (AF_INET) e protocollo TCP (SOCK_STREAM)
     if (sockfd < 0) err_man("(main) socket()");
 
 #ifdef DEBUG
@@ -128,8 +127,8 @@ int main(int argc, char **argv){
     printf("memory set to 0\n");
 #endif
 
-//riempio la struttura server_addr impostando la famiglia IPv4 e convertendo porta e IP usando strtoport e strtoaddr:
-    server_addr.sin_family = AF_INET; //imposto la famiglia IPv4 (famiglia del protocollo)
+//riempio la struttura server_addr (endpoint di rete IPv4) impostando la famiglia IPv4 e convertendo porta e IP usando strtoport e strtoaddr:
+    server_addr.sin_family = AF_INET; //imposto la famiglia del protocollo IPv4 
     server_addr.sin_port = strtoport(argv[2]); //converto la porta usando strtoport
     server_addr.sin_addr.s_addr = strtoaddr(argv[1]); //converto l'indirizzo IP usando strtoaddr 
     if (server_addr.sin_port == -1 || server_addr.sin_addr.s_addr == -1){
@@ -137,7 +136,7 @@ int main(int argc, char **argv){
         exit(USER_ERROR);
     }
 
-//mi connetto al server usando la funzione connect():
+//mi connetto al SERVER usando la funzione connect():
     printf("connecting to %s:%s\n", argv[1], argv[2]);
     if(connect(sockfd, (struct sockaddr *) &server_addr, sizeof(server_addr)) < 0) err_man("(main) connect()"); //avvio three-way-handshake con il server
 
@@ -145,11 +144,14 @@ int main(int argc, char **argv){
     printf("connection successful\n");
 #endif
 
-    login_process(sockfd);
+	//login dell'utente:
+    login_process(sockfd); 
+
+	//così facendo calcolo l'hash della password PRIMA di inviarlo al server, senza mai memorizzare la password in chiaro in memoria per privacy
 
 	char op; //carattere per comunicare operazione scelta dall'utente 
 	char response[MAX_RESPONSE_LENGTH + 1]; //Buffer per ricevere i messaggi di controllo dal server durante le operazioni: "OP_GRANT", "OP_NO_GRANT", "DONE", "C_EXISTS"
-	char name[MAX_NAME + 1]; //Buffer in cui viene letto da tastiera il nome del contatto da cercare (case 1) o da inserire (case 2).
+	char name[MAX_NAME + 1]; //Buffer in cui viene letto da tastiera il nome del contatto da cercare (case 1) o da inserire (case 2)
 	char number[MAX_NUM + 1]; //Buffer usato in 2 modi: in case 1 riceve dal server il numero di telefono trovato; 
 							  //in case 2 memorizza il numero di telefono digitato dall'utente prima dell'invio.
 	int int_op; //intero letto da tastiera rappresentante l'operazione scelta dall'utente (1 = ricerca, 2 = inserimento, 3 = uscita)
@@ -180,7 +182,7 @@ int main(int argc, char **argv){
 		}
 
 		flushstream(stdin); //subito dopo la validazione rimuovo '\n' rimasto in stdin.
-		op = int_op + '0'; //converto il numero intero in carattere (ASCII) ('1', '2', '3') per inviarlo al server.
+		op = int_op + '0'; //converto il numero intero in carattere (ASCII) ('1', '2', '3') per inviarlo al server
 
 #ifdef DEBUG
 		printf("operation: %c\n", op);
@@ -199,7 +201,7 @@ int main(int argc, char **argv){
 
 		switch(int_op){ //se l'operazione è permessa, eseguo il case corrispondente: 1 = ricerca contatto, 2 = inserimento contatto, 3 = uscita
 			
-			case 1: //ricerca di un contatto: chiede il nome del contatto, lo invia al server e riceve il numero associato. 
+			case 1: //ricerca di un contatto: chiede il nome del contatto, lo invia al server e riceve il numero associato
 				printf("Insert the name of the contact (max 128 characters): "); 
 				fflush(stdout);
 
@@ -221,24 +223,24 @@ int main(int argc, char **argv){
 				if (num_len <= 0) err_man("recv()");
 
 				if (strcmp(number, "NOT_FOUND") == 0){
-					printf("Contact was not found\n"); //se il contatto non esiste, stampa un messaggio di errore.
+					printf("Contact was not found\n"); //se il contatto non esiste, stampa un messaggio di errore
 				}
 				else{
-					printf("-----\nName: %s\nNumber: %s\n-----\n", name, number); //se il contatto esiste, stampa il nome e il numero del contatto.
+					printf("-----\nName: %s\nNumber: %s\n-----\n", name, number); //se il contatto esiste, stampa il nome e il numero del contatto
 				}
 
 				break;
 
-			case 2: //inserimento di un contatto: chiede il nome e il numero del contatto, li invia al server e riceve una risposta. 
+			case 2: //inserimento di un contatto: chiede il nome e il numero del contatto, li invia al server e riceve una risposta 
 
                 printf("Insert the name of the contact (max 128 characters): ");
                 fflush(stdout);
 
-                name_len = read(0, name, MAX_NAME);
+                name_len = read(0, name, MAX_NAME); //leggo il nome del contatto da stdin
                 if (name_len <= 0) err_man("read()");
                 name[name_len - 1] = '\0';
                 
-                while(strchr(name, ':') != NULL || strchr(name, ',') != NULL){ //verifico validità del nome del contatto.
+                while(strchr(name, ':') != NULL || strchr(name, ',') != NULL){ //verifico la validità del nome del contatto
                     printf("Can't have ':' or ',' in contact names; try again\n");
                     name_len = read(0, name, MAX_NAME);
                     if (name_len <= 0) err_man("read()");
@@ -248,25 +250,25 @@ int main(int argc, char **argv){
                 printf("Insert contact number (max 20 characters): ");
                 fflush(stdout);
 
-                num_len = read(0, number, MAX_NUM);
+                num_len = read(0, number, MAX_NUM); //leggo il numero del contatto da stdin
                 if (num_len <= 0) err_man("read()");
                 number[num_len - 1] = '\0';
                                 
-                while(strchr(number, ':') != NULL || strchr(number, ',') != NULL){ //verifico validità del numero del contatto.
+                while(strchr(number, ':') != NULL || strchr(number, ',') != NULL){ //verifico la validità del numero del contatto
                     printf("Can't have ':' or ',' in contact numbers; try again\n");
                     num_len = read(0, number, MAX_NUM);
                     if (num_len <= 0) err_man("read()");
                     number[num_len - 1] = '\0';
                 }
 
-                memset(send_buffer, 0, sizeof(send_buffer)); //azzero il buffer di invio prima di riempirlo.
-                sprintf(send_buffer, "%s:%s:", name, number); //formatto il buffer di invio come: "nome:numero:".
+                memset(send_buffer, 0, sizeof(send_buffer)); //azzero il buffer di invio prima di riempirlo
+                sprintf(send_buffer, "%s:%s:", name, number); //formatto il buffer di invio come: "nome:numero:"
 
-                if (send(sockfd, send_buffer, MAX_NAME + MAX_NUM + 2, 0) < 0) err_man("send()"); //invio il buffer al server.
+                if (send(sockfd, send_buffer, MAX_NAME + MAX_NUM + 2, 0) < 0) err_man("send()"); //invio il buffer al server
 
                 printf("Contact sent\n");
                 
-                if (recv(sockfd, response, MAX_RESPONSE_LENGTH, 0) <= 0) err_man("recv()"); //ricevo la risposta del server: "DONE" se contatto aggiunto, "C_EXISTS" se il contatto esiste già.
+                if (recv(sockfd, response, MAX_RESPONSE_LENGTH, 0) <= 0) err_man("recv()"); //ricevo la risposta del server: "DONE" se contatto aggiunto, "C_EXISTS" se il contatto esiste già
                 
                 if (strcmp(response, "DONE") == 0){
                     printf("Contact was added succesfully\n");
