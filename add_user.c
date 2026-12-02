@@ -9,9 +9,13 @@
 
 
 int user_exists(const char *username) {
-	// Restituisce 1 se lo username esiste già in passwd, 0 altrimenti
+	/*
+	 * Funzione che verifica se uno username esiste già in passwd
+	 * valore di ritorno: 1 se lo username esiste già in passwd, 0 altrimenti
+	 * file interessati: 'passwd'
+	*/
 
-    FILE *fp = fopen("passwd", "r"); //apro passwd in lettura
+    FILE *fp = fopen("passwd", "r"); //apro il file passwd in lettura
     if (fp == NULL) {
         return 0; 
     }
@@ -24,7 +28,7 @@ int user_exists(const char *username) {
     while ((read = getline(&buff, &l, fp)) != -1) {
 
         char *user_tok = NULL; 
-        char *token = strtok_r(buff, ",", &user_tok); //estrae il primo campo prima della virgola (username)
+        char *token = strtok_r(buff, ",", &user_tok); //estrae il primo token prima della virgola (username)
 
         if (token != NULL && strcmp(token, username) == 0) {
             found = 1;
@@ -74,7 +78,7 @@ perms:
 
 	char *cr = sha512_hash(pass); //calcolo l'hash della password (crittografia della password)
 
-	FILE *f = fopen("passwd", "a");
+	FILE *f = fopen("passwd", "a"); //apro il file passwd in scrittura in modalità append 
 
 	fprintf(f, "%s,%s,%d,\n", name, cr, perms); //formatto la riga come: nome,hash,permessi,
 	fclose(f); 
