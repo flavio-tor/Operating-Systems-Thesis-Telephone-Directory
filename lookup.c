@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <semaphore.h> //libreria per la gestione dei semafori
 #include <string.h>
-#include "lookup.h"
+#include "lookup.h" 
 #define NOT_FOUND 2 //non trovato
 #define FOUND 1 //trovato
 #define RD 0 //read-only
@@ -11,8 +11,8 @@
 #define RDWR 2 //read-write
 
 //in questo file sono contenute tutte le funzioni relative alle interazioni con i seguenti file:
-char *contacts_file = "contacts"; //file dei contatti e dei numeri di telefono
-char *access_file = "passwd"; //file degli username, degli hash delle password e dei permessi
+char *contacts_file = "contacts"; //file dei contatti e dei numeri di telefono (scrittura e lettura)
+char *access_file = "passwd"; //file degli username, degli hash delle password e dei permessi (solo lettura)
 
 
 char *searchname(FILE *f, char *name, char **lookup_tok){ 
@@ -21,20 +21,20 @@ char *searchname(FILE *f, char *name, char **lookup_tok){
  * f: puntatore al file aperto in lettura. name: stringa contenente il nome da cercare.
  * lookup_tok: puntatore di stato utilizzato da strtok_r per thread-safety.
  * valore di ritorno: puntatore al buffer allocato dinamicamente contenente la riga trovata, oppure NULL se il nome non è presente.
- * uso: 'contacts' e 'passwd'
+ * file interessati: 'contacts' e 'passwd'
 */
 
-	int exit_cycle = 0;
-	char *buff = NULL, *curr;
-	size_t l = 0;
-	int len;
+	int exit_cycle = 0; //variabile di controllo per il ciclo 
+	char *buff = NULL, *curr; //buffer per la riga letta e puntatore al token corrente
+	size_t l = 0; 
+	int len; 
 
 	do{
     	if ((len = getline(&buff, &l, f)) < 0){
-        	if (feof(f) || ferror(f)) exit_cycle = NOT_FOUND; //se arrivo alla fine del file senza trovare il nome, esco
+        	if (feof(f) || ferror(f)) exit_cycle = NOT_FOUND; //se arrivo alla fine del file (oppure fallisce) senza trovare il nome, esco
         }
         else {
-            curr = strtok_r(buff, ",", lookup_tok); //tokenizzo la riga letta. Il 1° token è il nome
+            curr = strtok_r(buff, ",", lookup_tok); //tokenizzo la riga letta. Il 1° token è il nome (nome del contatto (in contacts) o lo username (in passwd))
             if (curr != NULL && strcmp(curr, name) == 0) {
                 exit_cycle = FOUND; //se il nome corrisponde a quello cercato, esco
             }
@@ -42,7 +42,7 @@ char *searchname(FILE *f, char *name, char **lookup_tok){
     } while(!exit_cycle); 
 
     if (exit_cycle == NOT_FOUND) { 
-        if (buff != NULL) free(buff); //se il nome non é nel file libero la memoria allocata da getline (evito memory leak)
+        if (buff != NULL) free(buff); //se il nome non é nel file libero la memoria allocata da getline prima di ritornare NULL.
         return NULL;
     }
 	
@@ -55,7 +55,7 @@ int lookup_access(char *uname, char *pass){
  * funzione che verifica le credenziali di accesso confrontando l'hash salvato nel file delle password con quello ricevuto dal client.
  * uname: stringa contenente lo username da autenticare. pass: stringa contenente l'hash esadecimale della password inviata dal client.
  * valore di ritorno: 0 se username e password corrispondono, != 0 (1 o -1) se le credenziali non corrispondono.
- * uso: 'passwd'
+ * file interessati: 'passwd'
 */
 	
 	FILE *f = fopen(access_file, "r"); //apro il file in lettura
@@ -68,17 +68,17 @@ int lookup_access(char *uname, char *pass){
 
 	if (buff == NULL) return -1;
 
-	//passando NULL, strtok_r continua a tokenizzare la stringa precedente:
+	//passando NULL, strtok_r continua a tokenizzare la stringa precedente (già tokenizzata da searchname):
 	char *curr = strtok_r(NULL, ",", &lookup_tok); //Il secondo token è l'hash (in passwd)
 	
 	int ret;
 
 	if (strcmp(curr, pass) == 0){
-		ret = 0;
+		ret = 0; //se l'hash corrisponde, ritorno 0 (accesso consentito)
 	}
-	else ret = 1;
+	else ret = 1; //se l'hash non corrisponde, ritorno 1 (accesso negato)
 
-	free(buff);
+	free(buff); //libero la memoria allocata da searchname prima di ritornare il risultato
 
 	return ret;
 
@@ -89,7 +89,7 @@ char *lookup_name(char *name){
  * funzione che cerca il numero di telefono di un contatto dal nome associato.
  * name: stringa contenente il nome del contatto da cercare.
  * valore di ritorno: puntatore a una nuova stringa contenente il numero di telefono, oppure NULL se il contatto non esiste.
- * uso: 'contacts'
+ * file interessati: 'contacts'
 */
 
 	if (name == NULL) return NULL;
@@ -114,7 +114,7 @@ char *lookup_name(char *name){
 	
 	free(buff);
 
-	return ret; //ritorno il numero di telefono re-allocato 
+	return ret; //ritorno il numero di telefono re-allocato (oppure NULL se il contatto non esiste)
 	
 }
 
@@ -123,7 +123,7 @@ int get_permissions(char *name){
  * funzione che cerca un utente nel file delle password e ne recupera il livello di permessi.
  * name: stringa contenente lo username dell'utente.
  * valore di ritorno: intero rappresentante i permessi, oppure -1 se l'utente non viene trovato.
- * uso: 'passwd'
+ * file interessati: 'passwd'
 */
 	
 	FILE *f = fopen(access_file, "r");
@@ -154,7 +154,7 @@ int add_contact(char *name, char *number){
  * name: stringa contenente il nome del contatto da salvare.
  * number: stringa contenente il numero di telefono da salvare.
  * valore di ritorno: 0 se l'operazione è andata a buon fine, -1 in caso di errore.
- * uso: 'contacts'
+ * file interessati: 'contacts'
 */
 
 	FILE *f = fopen(contacts_file, "a"); //apro il file in scrittura in modalità append (aggiunta in coda)

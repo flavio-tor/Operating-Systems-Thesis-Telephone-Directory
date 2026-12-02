@@ -7,6 +7,4 @@
 7. controllo contatti duplicati
 8. disconnessione improvvisa di un client
 9. riavvio immediato del server
-10. macchine diverse:
-    (pc1: make; hostname -I; ./server 0.0.0.0 8080)
-    (pc2: make; ./client IP 8080)
+10. macchine diverse: (pc1: make; hostname -I; ./server 0.0.0.0 8080) (pc2: make; ./client IP 8080)

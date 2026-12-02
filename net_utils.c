@@ -5,7 +5,7 @@
 
 short int strtoport(char *port){ 
     /* 
-     * funzione che converte una stringa contenente un numero di porta in un intero in NBO (network byte order).
+     * funzione che converte una stringa contenente un numero di porta in un intero in Network Byte Order.
      * port: stringa che rappresenta il numero di porta (es. "8080").
      * valore di ritorno: numero di porta convertito in NBO
     */
@@ -14,8 +14,8 @@ short int strtoport(char *port){
     printf("started strtoport\n");
 #endif
 
-    short int host = atoi(port); // string -> num HBO/LE (host byte order / little endian)
-    short int net = htons(host); // num HBO/LE -> num NB0/BE (network byte order / big endian)
+    short int host = atoi(port); // string -> short int HBO/LE (host byte order / little endian)
+    short int net = htons(host); // short int HBO/LE -> short int NB0/BE (network byte order / big endian)
 
 #ifdef DEBUG
     printf("converted port is %d\n", net);
@@ -36,13 +36,12 @@ unsigned long strtoaddr(char *addr){
     printf("started strtoaddr\n");
 #endif
 
-    //variabili per memorizzare i 4 numeri dell'indirizzo 
-    unsigned int a1, a2, a3, a4;
+    unsigned int a1, a2, a3, a4; //variabili per memorizzare i 4 numeri dell'indirizzo 
 
     int num = sscanf(addr, "%d.%d.%d.%d", &a1, &a2, &a3, &a4); //memorizza in a1, a2, a3, a4 i 4 numeri dell'indirizzo 
     if (num < 4) return -1; //num = #valori letti con successo
 
-    unsigned long ret = a1 + (a2 << 8) + (a3 << 16) + (a4 << 24);
+    unsigned long ret = a1 + (a2 << 8) + (a3 << 16) + (a4 << 24); //costruisco l'indirizzo IP shiftando manualmente i bit 
 
 #ifdef DEBUG
     printf("converted address is %lu\n", ret);
