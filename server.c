@@ -36,7 +36,7 @@ __thread char *tokenize; //variabile thread-local (__thread => ogni thread ha la
 
 
 //impacchettamento dei dati da passare al thread:
-typedef struct thread_arg{ //struct per passare al thread il socket e l'indirizzo del client
+typedef struct thread_arg{ 
 	int sockfd; //file descriptor del socket 
 	struct sockaddr client; //struttura socket client
 	socklen_t addrlen; //lunghezza della struttura socket client
@@ -93,7 +93,7 @@ void *server_thread(void *arg){
 	printf("Thread alive\n");
 
 	//estraggo i dati passati al thread:
-	Thrd_arg *client_info = (Thrd_arg *) arg; //cast inverso da void a ptr alla struct Thrd_arg -> per accedere ai suoi campi
+	Thrd_arg *client_info = (Thrd_arg *) arg; //cast (inverso) da void a ptr alla struct Thrd_arg -> per accedere ai suoi campi
 
 	int sockfd = client_info -> sockfd; //estraggo il socket 
 	
@@ -105,7 +105,7 @@ void *server_thread(void *arg){
 	free(client_info); //solo dopo aver copiato i dati, libero la memoria allocata per la struct Thrd_arg
 
 
-	//imposto un timeout per le operazioni di recv() sul socket del client -> per evitare che il thread rimanga bloccato indefinitamente se il client non invia dati:
+	//imposto un timeout per le operazioni di recv() sul socket del client -> per evitare che il thread rimanga bloccato indefinitamente qualora il client non invii i dati:
 	struct timeval timeout;
 	timeout.tv_sec = 180; // Timeout di 180 secondi di inattività
 	timeout.tv_usec = 0; // 0 microsecondi
@@ -162,16 +162,16 @@ void *server_thread(void *arg){
 	printf("access granted\nuname: %s\npasswd: %s\n", uname, pass);
 #endif
 
-	permissions = get_permissions(uname); //recupero i permessi dell'utente loggato.
+	permissions = get_permissions(uname); //recupero i permessi dell'utente loggato
 	
 	mess = "ACCESS_GRANTED";
-	if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client.
+	if (send(sockfd, mess, strlen(mess) + 1, 0) <= 0) thread_err("send()", sockfd); //invio messaggio di conferma al client
 	
-	char *name_buff, *number_buff;
-	char receive_buff[MAX_NAME + MAX_PHONE_NUMBER + 2];
-	int name_len, num_len;
-	char op;
-	int op_int;
+	char *name_buff, *number_buff; //puntatori per memorizzare il nome e il numero del contatto da cercare/creare
+	char receive_buff[MAX_NAME + MAX_PHONE_NUMBER + 2]; //buffer per ricevere nome e numero del contatto da creare dal client 
+	int name_len, num_len; //lunghezze dei dati ricevuti dal client
+	char op; //carattere per ricevere l'operazione scelta dal client
+	int op_int; //intero per memorizzare l'operazione scelta dal client (1 = ricerca, 2 = inserimento, 3 = uscita)
 	
 	//ciclo delle operazioni del client:
 	op_choose:
